@@ -5,10 +5,13 @@ import { TaskList } from '../components/TaskList';
 import { Sidebar } from '../components/Sidebar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Task } from '../types/task.types';
+import { Moon, Sun } from 'lucide-react';
+import { useTheme } from '@/lib/theme-provider';
 
 export default function TasksPage() {
   const { data: tasks = [], isLoading, error } = useTasks();
   const { filter } = useTasksStore();
+  const { theme, toggleTheme } = useTheme();
   const [selectedView, setSelectedView] = React.useState<string>('inbox');
   const [isCreateDialogOpen, setIsCreateDialogOpen] = React.useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = React.useState(false);
@@ -91,7 +94,7 @@ export default function TasksPage() {
       />
       <div className={`${isSidebarCollapsed ? 'ml-12' : 'ml-64'} flex-1 min-w-0 transition-all`}>
         <div className="container mx-auto p-6 max-w-5xl">
-          <div className="mb-8">
+          <div className="mb-8 flex items-center justify-between">
             <h1 className="text-3xl font-bold tracking-tight">
               {selectedView === 'today'
                 ? 'Today'
@@ -103,6 +106,17 @@ export default function TasksPage() {
                       ? selectedView.replace('project:', '')
                       : 'Tasks'}
             </h1>
+            <button
+              onClick={toggleTheme}
+              className="p-2 rounded-md hover:bg-muted transition-colors text-muted-foreground"
+              aria-label="Toggle theme"
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-5 w-5" />
+              ) : (
+                <Moon className="h-5 w-5" />
+              )}
+            </button>
           </div>
 
           <TaskList

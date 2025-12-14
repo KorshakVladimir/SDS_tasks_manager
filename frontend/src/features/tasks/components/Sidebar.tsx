@@ -49,7 +49,7 @@ export function Sidebar({ onCreateTaskClick, selectedView, onViewChange, isColla
 
   return (
     <div className="w-64 border-r bg-background h-screen fixed left-0 top-0 overflow-y-auto z-10 transition-all">
-      <div className="p-4 space-y-6">
+      <div className="p-4 space-y-6 flex flex-col h-full">
         {/* Toggle Button */}
         <div className="flex justify-end">
           <button
