@@ -24,7 +24,34 @@ import { Textarea } from '@/components/ui/textarea';
 import { Priority, Task, CreateTaskDto, UpdateTaskDto } from '../types/task.types';
 
 const taskSchema = z.object({
-  title: z.string().min(1, 'Title is required'),
+  title: z
+    .string({
+      required_error: 'Task title is required. Please enter a title for your task.',
+    })
+    .refine(
+      (val) => {
+        const trimmed = val.trim();
+        return trimmed.length >= 3;
+      },
+      {
+        message: 'Task title must be at least 3 characters long (excluding leading/trailing spaces). Please provide a more descriptive title.',
+      }
+    )
+    .refine(
+      (val) => {
+        const trimmed = val.trim();
+        return trimmed.length <= 200;
+      },
+      {
+        message: 'Task title is too long. Please keep it under 200 characters (excluding leading/trailing spaces) for better readability.',
+      }
+    )
+    .refine(
+      (val) => val.trim().length > 0,
+      {
+        message: 'Task title cannot be only whitespace. Please enter a meaningful title.',
+      }
+    ),
   description: z.string().optional(),
   priority: z.nativeEnum(Priority).optional(),
   dueDate: z.string().optional(),
@@ -38,6 +65,42 @@ interface TaskFormProps {
   task?: Task;
   onSubmit: (data: CreateTaskDto | UpdateTaskDto) => void;
   isLoading?: boolean;
+  error?: string | null;
+}
+
+// Helper function to extract field name from NestJS validation error message
+function extractFieldFromMessage(message: string): string | null {
+  // NestJS class-validator messages typically follow patterns like:
+  // "title should not be empty"
+  // "title must be a string"
+  // "dueDate must be a valid ISO 8601 date string"
+  const patterns = [
+    /^(\w+)\s+(should|must|is)/i,
+    /^(\w+)\s+should/i,
+    /^(\w+)\s+must/i,
+  ];
+
+  for (const pattern of patterns) {
+    const match = message.match(pattern);
+    if (match && match[1]) {
+      return match[1].toLowerCase();
+    }
+  }
+
+  return null;
+}
+
+// Map backend field names to form field names
+function mapBackendFieldToFormField(backendField: string): keyof TaskFormData | null {
+  const fieldMap: Record<string, keyof TaskFormData> = {
+    title: 'title',
+    description: 'description',
+    priority: 'priority',
+    duedate: 'dueDate',
+    due_date: 'dueDate',
+  };
+
+  return fieldMap[backendField.toLowerCase()] || null;
 }
 
 export function TaskForm({
@@ -46,6 +109,7 @@ export function TaskForm({
   task,
   onSubmit,
   isLoading,
+  error,
 }: TaskFormProps) {
   const {
     register,
@@ -54,8 +118,12 @@ export function TaskForm({
     watch,
     reset,
     formState: { errors },
+    setError,
+    clearErrors,
   } = useForm<TaskFormData>({
     resolver: zodResolver(taskSchema),
+    mode: 'onSubmit',
+    reValidateMode: 'onChange',
     defaultValues: {
       title: task?.title || '',
       description: task?.description || '',
@@ -82,9 +150,107 @@ export function TaskForm({
         dueDate: '',
       });
     }
-  }, [task, reset]);
+  }, [task, reset, open]);
+
+  // Clear errors when dialog closes
+  React.useEffect(() => {
+    if (!open) {
+      clearErrors();
+      setGeneralError(null);
+    }
+  }, [open, clearErrors]);
+
+  const [generalError, setGeneralError] = React.useState<string | null>(null);
+
+  // Handle API errors
+  React.useEffect(() => {
+    if (error) {
+      // Clear previous errors
+      clearErrors();
+      setGeneralError(null);
+
+      // Try to parse field-specific errors from API response
+      try {
+        const errorData = typeof error === 'string' ? JSON.parse(error) : error;
+        const fieldErrors: string[] = [];
+        const generalErrors: string[] = [];
+
+        // Handle validation errors array (NestJS format)
+        if (Array.isArray(errorData.message)) {
+          errorData.message.forEach((msg: string) => {
+            const backendField = extractFieldFromMessage(msg);
+            const formField = backendField ? mapBackendFieldToFormField(backendField) : null;
+
+            if (formField) {
+              // Field-specific error - set on the field
+              setError(formField, {
+                type: 'server',
+                message: msg,
+              });
+              fieldErrors.push(msg);
+            } else {
+              // General error - can't map to a specific field
+              generalErrors.push(msg);
+            }
+          });
+        } else if (errorData.message && typeof errorData.message === 'string') {
+          // Single error message
+          const backendField = extractFieldFromMessage(errorData.message);
+          const formField = backendField ? mapBackendFieldToFormField(backendField) : null;
+
+          if (formField) {
+            setError(formField, {
+              type: 'server',
+              message: errorData.message,
+            });
+            fieldErrors.push(errorData.message);
+          } else {
+            generalErrors.push(errorData.message);
+          }
+        } else if (errorData.errors && typeof errorData.errors === 'object') {
+          // Handle object with errors property (alternative format)
+          Object.keys(errorData.errors).forEach((field) => {
+            const formField = mapBackendFieldToFormField(field);
+            const errorMsg = Array.isArray(errorData.errors[field])
+              ? errorData.errors[field][0]
+              : errorData.errors[field];
+
+            if (formField) {
+              setError(formField, {
+                type: 'server',
+                message: errorMsg,
+              });
+              fieldErrors.push(errorMsg);
+            } else {
+              generalErrors.push(`${field}: ${errorMsg}`);
+            }
+          });
+        } else {
+          // General error - can't parse field-specific info
+          const errorMessage =
+            errorData.message ||
+            errorData.error ||
+            (typeof error === 'string' ? error : 'Validation error');
+          generalErrors.push(errorMessage);
+        }
+
+        // Set general error if there are any non-field-specific errors
+        if (generalErrors.length > 0) {
+          setGeneralError(generalErrors.join('. '));
+        }
+      } catch {
+        // If error is not JSON, treat as general error
+        setGeneralError(typeof error === 'string' ? error : 'An error occurred. Please try again.');
+      }
+    } else {
+      setGeneralError(null);
+    }
+  }, [error, setError, clearErrors]);
 
   const handleFormSubmit = (data: TaskFormData) => {
+    // Clear any existing errors before submitting
+    clearErrors();
+    setGeneralError(null);
     onSubmit(data);
     if (!task) {
       reset();
@@ -103,6 +269,13 @@ export function TaskForm({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit(handleFormSubmit)}>
+          {generalError && (
+            <div className="mb-4 p-3 rounded-md bg-destructive/10 border border-destructive/20">
+              <p className="text-sm text-destructive font-medium" role="alert">
+                {generalError}
+              </p>
+            </div>
+          )}
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
               <Label htmlFor="title">
@@ -113,9 +286,10 @@ export function TaskForm({
                 {...register('title')}
                 placeholder="Enter task title"
                 className={errors.title ? 'border-destructive' : ''}
+                aria-invalid={errors.title ? 'true' : 'false'}
               />
               {errors.title && (
-                <p className="text-sm text-destructive">
+                <p className="text-sm text-destructive" role="alert">
                   {errors.title.message}
                 </p>
               )}
@@ -128,7 +302,14 @@ export function TaskForm({
                 {...register('description')}
                 placeholder="Enter task description (optional)"
                 rows={3}
+                className={errors.description ? 'border-destructive' : ''}
+                aria-invalid={errors.description ? 'true' : 'false'}
               />
+              {errors.description && (
+                <p className="text-sm text-destructive" role="alert">
+                  {errors.description.message}
+                </p>
+              )}
             </div>
 
             <div className="grid gap-2">
@@ -136,10 +317,13 @@ export function TaskForm({
               <Select
                 value={priority}
                 onValueChange={(value) =>
-                  setValue('priority', value as Priority)
+                  setValue('priority', value as Priority, { shouldValidate: true })
                 }
               >
-                <SelectTrigger>
+                <SelectTrigger
+                  className={errors.priority ? 'border-destructive' : ''}
+                  aria-invalid={errors.priority ? 'true' : 'false'}
+                >
                   <SelectValue placeholder="Select priority" />
                 </SelectTrigger>
                 <SelectContent>
@@ -148,6 +332,11 @@ export function TaskForm({
                   <SelectItem value={Priority.LOW}>Low</SelectItem>
                 </SelectContent>
               </Select>
+              {errors.priority && (
+                <p className="text-sm text-destructive" role="alert">
+                  {errors.priority.message}
+                </p>
+              )}
             </div>
 
             <div className="grid gap-2">
@@ -157,9 +346,10 @@ export function TaskForm({
                 type="date"
                 {...register('dueDate')}
                 className={errors.dueDate ? 'border-destructive' : ''}
+                aria-invalid={errors.dueDate ? 'true' : 'false'}
               />
               {errors.dueDate && (
-                <p className="text-sm text-destructive">
+                <p className="text-sm text-destructive" role="alert">
                   {errors.dueDate.message}
                 </p>
               )}

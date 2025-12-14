@@ -18,26 +18,48 @@ export function TaskList({ tasks, isLoading }: TaskListProps) {
   const [deletingTaskId, setDeletingTaskId] = React.useState<string | null>(
     null,
   );
+  const [createError, setCreateError] = React.useState<string | null>(null);
+  const [updateError, setUpdateError] = React.useState<string | null>(null);
 
   const createTask = useCreateTask();
   const updateTask = useUpdateTask();
   const deleteTask = useDeleteTask();
 
   const handleCreate = (data: CreateTaskDto) => {
+    setCreateError(null);
     createTask.mutate(data, {
       onSuccess: () => {
         setIsCreateDialogOpen(false);
+        setCreateError(null);
+      },
+      onError: (error: any) => {
+        const errorMessage =
+          error.response?.data?.message ||
+          error.response?.data?.error ||
+          error.message ||
+          'Failed to create task';
+        setCreateError(errorMessage);
       },
     });
   };
 
   const handleUpdate = (data: UpdateTaskDto) => {
     if (editingTask) {
+      setUpdateError(null);
       updateTask.mutate(
         { id: editingTask.id, data },
         {
           onSuccess: () => {
             setEditingTask(undefined);
+            setUpdateError(null);
+          },
+          onError: (error: any) => {
+            const errorMessage =
+              error.response?.data?.message ||
+              error.response?.data?.error ||
+              error.message ||
+              'Failed to update task';
+            setUpdateError(errorMessage);
           },
         },
       );
@@ -95,18 +117,28 @@ export function TaskList({ tasks, isLoading }: TaskListProps) {
 
       <TaskForm
         open={isCreateDialogOpen}
-        onOpenChange={setIsCreateDialogOpen}
+        onOpenChange={(open) => {
+          setIsCreateDialogOpen(open);
+          if (!open) setCreateError(null);
+        }}
         onSubmit={handleCreate}
         isLoading={createTask.isPending}
+        error={createError}
       />
 
       {editingTask && (
         <TaskForm
           open={!!editingTask}
-          onOpenChange={(open) => !open && setEditingTask(undefined)}
+          onOpenChange={(open) => {
+            if (!open) {
+              setEditingTask(undefined);
+              setUpdateError(null);
+            }
+          }}
           task={editingTask}
           onSubmit={handleUpdate}
           isLoading={updateTask.isPending}
+          error={updateError}
         />
       )}
     </>

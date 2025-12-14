@@ -33,13 +33,7 @@ export const useCreateTask = () => {
         description: 'Task created successfully',
       });
     },
-    onError: (error: any) => {
-      toast({
-        title: 'Error',
-        description: error.response?.data?.message || 'Failed to create task',
-        variant: 'destructive',
-      });
-    },
+    // Error handling is done in the component, not here
   });
 };
 
@@ -57,13 +51,7 @@ export const useUpdateTask = () => {
         description: 'Task updated successfully',
       });
     },
-    onError: (error: any) => {
-      toast({
-        title: 'Error',
-        description: error.response?.data?.message || 'Failed to update task',
-        variant: 'destructive',
-      });
-    },
+    // Error handling is done in the component, not here
   });
 };
 
