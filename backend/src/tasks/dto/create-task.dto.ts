@@ -1,3 +1,4 @@
+import { Transform } from 'class-transformer';
 import { IsString, IsNotEmpty, IsOptional, IsEnum, IsDateString } from 'class-validator';
 
 export enum Priority {
@@ -19,8 +20,9 @@ export class CreateTaskDto {
   @IsOptional()
   priority?: Priority;
 
-  @IsDateString()
+  @Transform(({ value }) => value === '' ? undefined : value)
   @IsOptional()
+  @IsDateString()
   dueDate?: string;
 }
 

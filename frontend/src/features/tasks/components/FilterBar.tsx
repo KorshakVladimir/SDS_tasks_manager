@@ -2,10 +2,9 @@ import React from 'react';
 import { Button } from '@/components/ui/button';
 import { useTasksStore } from '../store/tasks.store';
 import { TaskFilter } from '../types/task.types';
-import { Plus } from 'lucide-react';
 
 interface FilterBarProps {
-  onCreateClick: () => void;
+  onCreateClick?: () => void;
 }
 
 export function FilterBar({ onCreateClick }: FilterBarProps) {
@@ -31,10 +30,6 @@ export function FilterBar({ onCreateClick }: FilterBarProps) {
           </Button>
         ))}
       </div>
-      <Button onClick={onCreateClick} size="sm">
-        <Plus className="h-4 w-4 mr-2" />
-        New Task
-      </Button>
     </div>
   );
 }

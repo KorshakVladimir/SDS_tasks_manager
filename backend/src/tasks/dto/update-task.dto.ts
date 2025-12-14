@@ -23,8 +23,8 @@ export class UpdateTaskDto {
   @IsOptional()
   status?: TaskStatus;
 
-  @IsDateString()
   @IsOptional()
+  @IsDateString()
   dueDate?: string;
 }
 

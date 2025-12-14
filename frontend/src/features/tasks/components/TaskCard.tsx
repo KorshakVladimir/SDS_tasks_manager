@@ -1,10 +1,7 @@
-import React from 'react';
 import { format } from 'date-fns';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Task, Priority, TaskStatus } from '../types/task.types';
-import { Edit2, Trash2, CheckCircle2, Circle } from 'lucide-react';
+import { Task, TaskStatus } from '../types/task.types';
+import { Edit2, Trash2, CheckCircle2, Circle, Calendar, Clock } from 'lucide-react';
 
 interface TaskCardProps {
   task: Task;
@@ -14,12 +11,6 @@ interface TaskCardProps {
   isDeleting?: boolean;
 }
 
-const priorityColors = {
-  [Priority.HIGH]: 'bg-red-100 text-red-800 border-red-200',
-  [Priority.MEDIUM]: 'bg-yellow-100 text-yellow-800 border-yellow-200',
-  [Priority.LOW]: 'bg-green-100 text-green-800 border-green-200',
-};
-
 export function TaskCard({
   task,
   onEdit,
@@ -28,81 +19,114 @@ export function TaskCard({
   isDeleting,
 }: TaskCardProps) {
   const isCompleted = task.status === TaskStatus.COMPLETED;
-  const priorityColor = priorityColors[task.priority] || priorityColors[Priority.MEDIUM];
+
+  const formatDueDate = (dateString?: string) => {
+    if (!dateString) return null;
+    try {
+      const date = new Date(dateString);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const taskDate = new Date(date);
+      taskDate.setHours(0, 0, 0, 0);
+      
+      if (taskDate.getTime() === today.getTime()) {
+        return 'Today';
+      }
+      
+      const tomorrow = new Date(today);
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      if (taskDate.getTime() === tomorrow.getTime()) {
+        return 'Tomorrow';
+      }
+      
+      return format(date, 'MMM d');
+    } catch {
+      return null;
+    }
+  };
+
+  const formatTime = (dateString?: string) => {
+    if (!dateString) return null;
+    try {
+      const date = new Date(dateString);
+      return format(date, 'h:mm a');
+    } catch {
+      return null;
+    }
+  };
+
+  const dueDateFormatted = formatDueDate(task.dueDate);
+  const timeFormatted = formatTime(task.dueDate);
 
   return (
-    <Card className={`transition-all ${isCompleted ? 'opacity-75' : ''}`}>
-      <CardHeader>
-        <div className="flex items-start justify-between">
-          <div className="flex-1">
-            <CardTitle
-              className={`text-lg ${
-                isCompleted ? 'line-through text-muted-foreground' : ''
-              }`}
-            >
-              {task.title}
-            </CardTitle>
-            {task.description && (
-              <CardDescription className="mt-2">
-                {task.description}
-              </CardDescription>
+    <div className="group flex items-start gap-3 py-2 px-1 hover:bg-muted/50 rounded-md transition-colors">
+      <button
+        onClick={() =>
+          onToggleStatus(
+            task.id,
+            isCompleted ? TaskStatus.PENDING : TaskStatus.COMPLETED,
+          )
+        }
+        className="mt-0.5 flex-shrink-0"
+        aria-label={isCompleted ? 'Mark as pending' : 'Mark as completed'}
+      >
+        {isCompleted ? (
+          <CheckCircle2 className="h-5 w-5 text-green-600" />
+        ) : (
+          <Circle className="h-5 w-5 text-muted-foreground hover:text-foreground transition-colors" />
+        )}
+      </button>
+      
+      <div className="flex-1 min-w-0">
+        <div
+          className={`text-base ${
+            isCompleted
+              ? 'line-through text-muted-foreground'
+              : 'text-foreground'
+          }`}
+        >
+          {task.title}
+        </div>
+        {(dueDateFormatted || timeFormatted) && (
+          <div className="flex items-center gap-3 mt-1 text-sm text-muted-foreground">
+            {timeFormatted && (
+              <span className="flex items-center gap-1">
+                <Clock className="h-3 w-3" />
+                {timeFormatted}
+              </span>
+            )}
+            {dueDateFormatted && (
+              <span className="flex items-center gap-1">
+                <Calendar className="h-3 w-3" />
+                {dueDateFormatted}
+              </span>
             )}
           </div>
-          <div className="flex gap-2 ml-4">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() =>
-                onToggleStatus(
-                  task.id,
-                  isCompleted ? TaskStatus.PENDING : TaskStatus.COMPLETED,
-                )
-              }
-              className="h-8 w-8"
-              aria-label={isCompleted ? 'Mark as pending' : 'Mark as completed'}
-            >
-              {isCompleted ? (
-                <CheckCircle2 className="h-4 w-4 text-green-600" />
-              ) : (
-                <Circle className="h-4 w-4" />
-              )}
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => onEdit(task)}
-              className="h-8 w-8"
-              aria-label="Edit task"
-            >
-              <Edit2 className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => onDelete(task.id)}
-              disabled={isDeleting}
-              className="h-8 w-8 text-destructive hover:text-destructive"
-              aria-label="Delete task"
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <div className="flex items-center gap-2 flex-wrap">
-          <Badge className={priorityColor}>{task.priority}</Badge>
-          <Badge variant={isCompleted ? 'default' : 'secondary'}>
-            {task.status}
-          </Badge>
-          {task.dueDate && (
-            <span className="text-sm text-muted-foreground">
-              Due: {format(new Date(task.dueDate), 'MMM dd, yyyy')}
-            </span>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+        )}
+      </div>
+
+      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => onEdit(task)}
+          className="h-7 w-7"
+          aria-label="Edit task"
+        >
+          <Edit2 className="h-3.5 w-3.5" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => onDelete(task.id)}
+          disabled={isDeleting}
+          className="h-7 w-7 text-destructive hover:text-destructive"
+          aria-label="Delete task"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </Button>
+      </div>
+    </div>
   );
 }
 
