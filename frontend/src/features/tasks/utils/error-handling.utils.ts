@@ -42,9 +42,7 @@ export function mapBackendFieldToFormField(backendField: string): keyof TaskForm
     title: 'title',
     description: 'description',
     priority: 'priority',
-    duedate: 'dueDate', // Handle camelCase variations
-    'due-date': 'dueDate', // Handle kebab-case
-    'due_date': 'dueDate', // Handle snake_case
+    duedate: 'dueDate',
   };
 
   return fieldMap[normalizedField] || null;
