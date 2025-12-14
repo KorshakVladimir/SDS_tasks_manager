@@ -1,4 +1,5 @@
 import { Plus, Inbox, ChevronLeft, ChevronRight } from 'lucide-react';
+import { INBOX_VIEW } from '../constants';
 
 interface SidebarProps {
   onCreateTaskClick: () => void;
@@ -33,9 +34,9 @@ export function Sidebar({ onCreateTaskClick, selectedView, onViewChange, isColla
           <Plus className="h-5 w-5" />
         </button>
         <button
-          onClick={() => handleViewClick('inbox')}
+          onClick={() => handleViewClick(INBOX_VIEW)}
           className={`p-2 rounded-md transition-colors ${
-            selectedView === 'inbox'
+            selectedView === INBOX_VIEW
               ? 'bg-red-50 text-red-600 dark:bg-red-950 dark:text-red-400'
               : 'text-muted-foreground hover:bg-muted'
           }`}
@@ -71,9 +72,9 @@ export function Sidebar({ onCreateTaskClick, selectedView, onViewChange, isColla
             Add task
           </button>
           <button
-            onClick={() => handleViewClick('inbox')}
+            onClick={() => handleViewClick(INBOX_VIEW)}
             className={`w-full flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-              selectedView === 'inbox'
+              selectedView === INBOX_VIEW
                 ? 'bg-red-50 text-red-600 dark:bg-red-950 dark:text-red-400'
                 : 'text-muted-foreground hover:bg-muted hover:text-foreground'
             }`}

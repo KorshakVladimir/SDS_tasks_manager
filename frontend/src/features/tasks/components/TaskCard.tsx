@@ -1,7 +1,7 @@
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Task, TaskStatus } from '../types/task.types';
-import { Edit2, Trash2, CheckCircle2, Circle, Calendar, Clock, GripVertical } from 'lucide-react';
+import { Edit2, Trash2, CheckCircle2, Circle, Calendar, GripVertical } from 'lucide-react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
@@ -41,39 +41,13 @@ export function TaskCard({
     if (!dateString) return null;
     try {
       const date = new Date(dateString);
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const taskDate = new Date(date);
-      taskDate.setHours(0, 0, 0, 0);
-      
-      if (taskDate.getTime() === today.getTime()) {
-        return 'Today';
-      }
-      
-      const tomorrow = new Date(today);
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      if (taskDate.getTime() === tomorrow.getTime()) {
-        return 'Tomorrow';
-      }
-      
       return format(date, 'MMM d');
     } catch {
       return null;
     }
   };
 
-  const formatTime = (dateString?: string) => {
-    if (!dateString) return null;
-    try {
-      const date = new Date(dateString);
-      return format(date, 'h:mm a');
-    } catch {
-      return null;
-    }
-  };
-
   const dueDateFormatted = formatDueDate(task.dueDate);
-  const timeFormatted = formatTime(task.dueDate);
 
   return (
     <div
@@ -116,20 +90,12 @@ export function TaskCard({
         >
           {task.title}
         </div>
-        {(dueDateFormatted || timeFormatted) && (
+        {dueDateFormatted && (
           <div className="flex items-center gap-3 mt-1 text-sm text-muted-foreground">
-            {timeFormatted && (
-              <span className="flex items-center gap-1">
-                <Clock className="h-3 w-3" />
-                {timeFormatted}
-              </span>
-            )}
-            {dueDateFormatted && (
-              <span className="flex items-center gap-1">
-                <Calendar className="h-3 w-3" />
-                {dueDateFormatted}
-              </span>
-            )}
+            <span className="flex items-center gap-1">
+              <Calendar className="h-3 w-3" />
+              {dueDateFormatted}
+            </span>
           </div>
         )}
       </div>

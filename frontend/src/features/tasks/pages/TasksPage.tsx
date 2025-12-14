@@ -7,12 +7,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Task } from '../types/task.types';
 import { Moon, Sun } from 'lucide-react';
 import { useTheme } from '@/lib/theme-provider';
+import { INBOX_VIEW } from '../constants';
 
 export default function TasksPage() {
   const { data: tasks = [], isLoading, error } = useTasks();
   const { filter } = useTasksStore();
   const { theme, toggleTheme } = useTheme();
-  const [selectedView, setSelectedView] = React.useState<string>('inbox');
+  const [selectedView, setSelectedView] = React.useState<string>(INBOX_VIEW);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = React.useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = React.useState(false);
 
@@ -43,10 +44,7 @@ export default function TasksPage() {
         taskDate.setHours(0, 0, 0, 0);
         return taskDate.getTime() >= today.getTime();
       });
-    } else if (selectedView.startsWith('project:')) {
-      const project = selectedView.replace('project:', '');
-      filtered = filtered.filter((task) => task.project === project);
-    } else if (selectedView === 'inbox') {
+    } else if (selectedView === INBOX_VIEW) {
       // Show all tasks for inbox
     } else if (selectedView === 'search') {
       // For search, we'll show all tasks (search functionality can be added later)
@@ -100,11 +98,9 @@ export default function TasksPage() {
                 ? 'Today'
                 : selectedView === 'upcoming'
                   ? 'Upcoming'
-                  : selectedView === 'inbox'
+                  : selectedView === INBOX_VIEW
                     ? 'Inbox'
-                    : selectedView.startsWith('project:')
-                      ? selectedView.replace('project:', '')
-                      : 'Tasks'}
+                    : 'Tasks'}
             </h1>
             <button
               onClick={toggleTheme}

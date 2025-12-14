@@ -1,13 +1,9 @@
-import React from 'react';
 import { Button } from '@/components/ui/button';
 import { useTasksStore } from '../store/tasks.store';
 import { TaskFilter } from '../types/task.types';
 
-interface FilterBarProps {
-  onCreateClick?: () => void;
-}
 
-export function FilterBar({ onCreateClick }: FilterBarProps) {
+export function FilterBar() {
   const { filter, setFilter } = useTasksStore();
 
   const filters: { label: string; value: TaskFilter }[] = [
