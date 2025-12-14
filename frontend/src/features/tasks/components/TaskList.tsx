@@ -18,27 +18,26 @@ export function TaskList({ tasks, isLoading }: TaskListProps) {
   const [deletingTaskId, setDeletingTaskId] = React.useState<string | null>(
     null,
   );
-  const [createError, setCreateError] = React.useState<string | null>(null);
-  const [updateError, setUpdateError] = React.useState<string | null>(null);
+  const [createError, setCreateError] = React.useState<any>(null);
+  const [updateError, setUpdateError] = React.useState<any>(null);
 
   const createTask = useCreateTask();
   const updateTask = useUpdateTask();
   const deleteTask = useDeleteTask();
 
-  const handleCreate = (data: CreateTaskDto) => {
+  const handleCreate = (data: CreateTaskDto | UpdateTaskDto) => {
     setCreateError(null);
-    createTask.mutate(data, {
+    createTask.mutate(data as CreateTaskDto, {
       onSuccess: () => {
         setIsCreateDialogOpen(false);
         setCreateError(null);
       },
       onError: (error: any) => {
-        const errorMessage =
-          error.response?.data?.message ||
-          error.response?.data?.error ||
-          error.message ||
-          'Failed to create task';
-        setCreateError(errorMessage);
+        // Pass the full error object to preserve field-specific errors
+        const errorData = error.response?.data || {
+          message: error.message || 'Failed to create task',
+        };
+        setCreateError(errorData);
       },
     });
   };
@@ -54,12 +53,11 @@ export function TaskList({ tasks, isLoading }: TaskListProps) {
             setUpdateError(null);
           },
           onError: (error: any) => {
-            const errorMessage =
-              error.response?.data?.message ||
-              error.response?.data?.error ||
-              error.message ||
-              'Failed to update task';
-            setUpdateError(errorMessage);
+            // Pass the full error object to preserve field-specific errors
+            const errorData = error.response?.data || {
+              message: error.message || 'Failed to update task',
+            };
+            setUpdateError(errorData);
           },
         },
       );
@@ -121,7 +119,7 @@ export function TaskList({ tasks, isLoading }: TaskListProps) {
           setIsCreateDialogOpen(open);
           if (!open) setCreateError(null);
         }}
-        onSubmit={handleCreate}
+        onSubmit={(data) => handleCreate(data)}
         isLoading={createTask.isPending}
         error={createError}
       />

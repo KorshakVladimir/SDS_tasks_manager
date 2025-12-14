@@ -59,13 +59,19 @@ const taskSchema = z.object({
 
 type TaskFormData = z.infer<typeof taskSchema>;
 
+interface BackendError {
+  message?: string | string[];
+  errors?: Record<string, string[]>;
+  statusCode?: number;
+}
+
 interface TaskFormProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   task?: Task;
   onSubmit: (data: CreateTaskDto | UpdateTaskDto) => void;
   isLoading?: boolean;
-  error?: string | null;
+  error?: string | BackendError | null;
 }
 
 // Helper function to extract field name from NestJS validation error message
@@ -91,16 +97,25 @@ function extractFieldFromMessage(message: string): string | null {
 }
 
 // Map backend field names to form field names
+// Handles case-insensitive matching and common variations
 function mapBackendFieldToFormField(backendField: string): keyof TaskFormData | null {
+  const normalizedField = backendField.toLowerCase().trim();
+  
+  // Skip status field as it's not in the form
+  if (normalizedField === 'status') {
+    return null;
+  }
+  
   const fieldMap: Record<string, keyof TaskFormData> = {
     title: 'title',
     description: 'description',
     priority: 'priority',
-    duedate: 'dueDate',
-    due_date: 'dueDate',
+    duedate: 'dueDate', // Handle camelCase variations
+    'due-date': 'dueDate', // Handle kebab-case
+    'due_date': 'dueDate', // Handle snake_case
   };
 
-  return fieldMap[backendField.toLowerCase()] || null;
+  return fieldMap[normalizedField] || null;
 }
 
 export function TaskForm({
@@ -134,21 +149,24 @@ export function TaskForm({
 
   const priority = watch('priority');
 
+  // Reset form when dialog opens or task changes
   React.useEffect(() => {
-    if (task) {
-      reset({
-        title: task.title,
-        description: task.description || '',
-        priority: task.priority,
-        dueDate: task.dueDate || '',
-      });
-    } else {
-      reset({
-        title: '',
-        description: '',
-        priority: Priority.MEDIUM,
-        dueDate: '',
-      });
+    if (open) {
+      if (task) {
+        reset({
+          title: task.title,
+          description: task.description || '',
+          priority: task.priority,
+          dueDate: task.dueDate || '',
+        });
+      } else {
+        reset({
+          title: '',
+          description: '',
+          priority: Priority.MEDIUM,
+          dueDate: '',
+        });
+      }
     }
   }, [task, reset, open]);
 
@@ -169,32 +187,75 @@ export function TaskForm({
       clearErrors();
       setGeneralError(null);
 
-      // Try to parse field-specific errors from API response
+      // Parse error - could be string or object
+      let errorData: BackendError;
       try {
-        const errorData = typeof error === 'string' ? JSON.parse(error) : error;
-        const fieldErrors: string[] = [];
-        const generalErrors: string[] = [];
+        if (typeof error === 'string') {
+          // Try to parse as JSON, fallback to plain string
+          try {
+            errorData = JSON.parse(error);
+          } catch {
+            errorData = { message: error };
+          }
+        } else {
+          errorData = error;
+        }
+      } catch {
+        setGeneralError(typeof error === 'string' ? error : 'An error occurred. Please try again.');
+        return;
+      }
 
-        // Handle validation errors array (NestJS format)
-        if (Array.isArray(errorData.message)) {
-          errorData.message.forEach((msg: string) => {
-            const backendField = extractFieldFromMessage(msg);
-            const formField = backendField ? mapBackendFieldToFormField(backendField) : null;
+      const fieldErrors: string[] = [];
+      const generalErrors: string[] = [];
 
-            if (formField) {
-              // Field-specific error - set on the field
+      // Priority 1: Handle errors object (NestJS validation format)
+      // Format: { message: "Validation failed", errors: { dueDate: ["dueDate must be a valid ISO 8601 date string"] } }
+      if (errorData.errors && typeof errorData.errors === 'object') {
+        Object.keys(errorData.errors).forEach((field) => {
+          const formField = mapBackendFieldToFormField(field);
+          const errorMessages = Array.isArray(errorData.errors![field])
+            ? errorData.errors![field]
+            : [errorData.errors![field]];
+
+          if (formField && errorMessages.length > 0) {
+            // Use the first error message for the field
+            const errorMsg = errorMessages[0];
+            setError(formField, {
+              type: 'server',
+              message: errorMsg,
+            });
+            fieldErrors.push(errorMsg);
+          } else {
+            // Field not mapped, add to general errors
+            generalErrors.push(...errorMessages);
+          }
+        });
+      }
+
+      // Priority 2: Handle message array (alternative NestJS format)
+      if (Array.isArray(errorData.message)) {
+        errorData.message.forEach((msg: string) => {
+          const backendField = extractFieldFromMessage(msg);
+          const formField = backendField ? mapBackendFieldToFormField(backendField) : null;
+
+          if (formField) {
+            // Only set if not already set from errors object
+            if (!fieldErrors.some((e) => e === msg)) {
               setError(formField, {
                 type: 'server',
                 message: msg,
               });
               fieldErrors.push(msg);
-            } else {
-              // General error - can't map to a specific field
-              generalErrors.push(msg);
             }
-          });
-        } else if (errorData.message && typeof errorData.message === 'string') {
-          // Single error message
+          } else {
+            generalErrors.push(msg);
+          }
+        });
+      }
+      // Priority 3: Handle single string message
+      else if (errorData.message && typeof errorData.message === 'string') {
+        // Only process if we haven't already handled field errors from errors object
+        if (fieldErrors.length === 0) {
           const backendField = extractFieldFromMessage(errorData.message);
           const formField = backendField ? mapBackendFieldToFormField(backendField) : null;
 
@@ -207,40 +268,15 @@ export function TaskForm({
           } else {
             generalErrors.push(errorData.message);
           }
-        } else if (errorData.errors && typeof errorData.errors === 'object') {
-          // Handle object with errors property (alternative format)
-          Object.keys(errorData.errors).forEach((field) => {
-            const formField = mapBackendFieldToFormField(field);
-            const errorMsg = Array.isArray(errorData.errors[field])
-              ? errorData.errors[field][0]
-              : errorData.errors[field];
-
-            if (formField) {
-              setError(formField, {
-                type: 'server',
-                message: errorMsg,
-              });
-              fieldErrors.push(errorMsg);
-            } else {
-              generalErrors.push(`${field}: ${errorMsg}`);
-            }
-          });
         } else {
-          // General error - can't parse field-specific info
-          const errorMessage =
-            errorData.message ||
-            errorData.error ||
-            (typeof error === 'string' ? error : 'Validation error');
-          generalErrors.push(errorMessage);
+          // We have field errors, but also a general message - add it as general error
+          generalErrors.push(errorData.message);
         }
+      }
 
-        // Set general error if there are any non-field-specific errors
-        if (generalErrors.length > 0) {
-          setGeneralError(generalErrors.join('. '));
-        }
-      } catch {
-        // If error is not JSON, treat as general error
-        setGeneralError(typeof error === 'string' ? error : 'An error occurred. Please try again.');
+      // Set general error if there are any non-field-specific errors
+      if (generalErrors.length > 0) {
+        setGeneralError(generalErrors.join('. '));
       }
     } else {
       setGeneralError(null);
@@ -252,9 +288,8 @@ export function TaskForm({
     clearErrors();
     setGeneralError(null);
     onSubmit(data);
-    if (!task) {
-      reset();
-    }
+    // Don't reset here - let the form preserve values in case of error
+    // Reset will happen when dialog closes on successful submission
   };
 
   return (
