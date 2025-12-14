@@ -8,10 +8,12 @@ import {
   Param,
   HttpCode,
   HttpStatus,
+  BadRequestException,
 } from '@nestjs/common';
 import { TasksService } from './tasks.service';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
+import { ReorderTasksDto } from './dto/reorder-tasks.dto';
 import { Task } from './interfaces/task.interface';
 
 @Controller('api/tasks')
@@ -46,6 +48,12 @@ export class TasksController {
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(@Param('id') id: string): Promise<void> {
     return await this.tasksService.remove(id);
+  }
+
+  @Post('reorder')
+  @HttpCode(HttpStatus.OK)
+  async reorder(@Body() reorderTasksDto: ReorderTasksDto): Promise<Task[]> {
+    return await this.tasksService.reorderTasks(reorderTasksDto.taskIds);
   }
 }
 

@@ -1,7 +1,9 @@
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Task, TaskStatus } from '../types/task.types';
-import { Edit2, Trash2, CheckCircle2, Circle, Calendar, Clock } from 'lucide-react';
+import { Edit2, Trash2, CheckCircle2, Circle, Calendar, Clock, GripVertical } from 'lucide-react';
+import { useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 
 interface TaskCardProps {
   task: Task;
@@ -19,6 +21,21 @@ export function TaskCard({
   isDeleting,
 }: TaskCardProps) {
   const isCompleted = task.status === TaskStatus.COMPLETED;
+  
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: task.id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
 
   const formatDueDate = (dateString?: string) => {
     if (!dateString) return null;
@@ -59,7 +76,19 @@ export function TaskCard({
   const timeFormatted = formatTime(task.dueDate);
 
   return (
-    <div className="group flex items-start gap-3 py-2 px-1 hover:bg-muted/50 rounded-md transition-colors">
+    <div
+      ref={setNodeRef}
+      style={style}
+      className="group flex items-start gap-3 py-2 px-1 hover:bg-muted/50 transition-colors border-b border-border"
+    >
+      <div
+        {...attributes}
+        {...listeners}
+        className="mt-0.5 flex-shrink-0 cursor-grab active:cursor-grabbing touch-none"
+        aria-label="Drag handle"
+      >
+        <GripVertical className="h-5 w-5 text-muted-foreground hover:text-foreground transition-colors" />
+      </div>
       <button
         onClick={() =>
           onToggleStatus(

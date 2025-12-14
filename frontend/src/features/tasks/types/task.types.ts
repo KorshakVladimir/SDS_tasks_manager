@@ -17,6 +17,7 @@ export interface Task {
   status: TaskStatus;
   dueDate?: string;
   project?: string; // Optional project/label for grouping
+  order?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -36,6 +37,7 @@ export interface UpdateTaskDto {
   status?: TaskStatus;
   dueDate?: string;
   project?: string;
+  order?: number;
 }
 
 export type TaskFilter = 'all' | 'pending' | 'completed';

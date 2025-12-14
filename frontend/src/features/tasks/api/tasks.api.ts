@@ -25,5 +25,10 @@ export const tasksApi = {
   delete: async (id: string): Promise<void> => {
     await api.delete(`/tasks/${id}`);
   },
+
+  reorder: async (taskIds: string[]): Promise<Task[]> => {
+    const response = await api.post<Task[]>('/tasks/reorder', { taskIds });
+    return response.data;
+  },
 };
 

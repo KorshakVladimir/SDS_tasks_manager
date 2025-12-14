@@ -1,6 +1,7 @@
 import {
   Injectable,
   NotFoundException,
+  BadRequestException,
   Logger,
 } from '@nestjs/common';
 import { StorageService } from './storage/storage.service';
@@ -16,7 +17,19 @@ export class TasksService {
   constructor(private readonly storageService: StorageService) {}
 
   async findAll(): Promise<Task[]> {
-    return await this.storageService.readTasks();
+    const tasks = await this.storageService.readTasks();
+    // Ensure all tasks have an order value, defaulting to their index
+    const tasksWithOrder = tasks.map((task, index) => ({
+      ...task,
+      order: task.order !== undefined ? task.order : index,
+    }));
+    // Sort by order, then by createdAt as fallback
+    return tasksWithOrder.sort((a, b) => {
+      if (a.order !== undefined && b.order !== undefined) {
+        return a.order - b.order;
+      }
+      return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    });
   }
 
   async findOne(id: string): Promise<Task> {
@@ -33,6 +46,11 @@ export class TasksService {
   async create(createTaskDto: CreateTaskDto): Promise<Task> {
     const tasks = await this.storageService.readTasks();
     const now = new Date().toISOString();
+    
+    // Find the maximum order value and add 1, or default to 0
+    const maxOrder = tasks.reduce((max, task) => {
+      return Math.max(max, task.order !== undefined ? task.order : -1);
+    }, -1);
 
     const newTask: Task = {
       id: uuidv4(),
@@ -41,6 +59,7 @@ export class TasksService {
       priority: createTaskDto.priority || Priority.MEDIUM,
       status: TaskStatus.PENDING,
       dueDate: createTaskDto.dueDate,
+      order: maxOrder + 1,
       createdAt: now,
       updatedAt: now,
     };
@@ -86,6 +105,57 @@ export class TasksService {
     await this.storageService.writeTasks(tasks);
 
     this.logger.log(`Deleted task with ID: ${id}`);
+  }
+
+  async reorderTasks(taskIds: string[]): Promise<Task[]> {
+    const tasks = await this.storageService.readTasks();
+    
+    // Validate that all provided task IDs exist
+    const existingTaskIds = new Set(tasks.map((task) => task.id));
+    const invalidTaskIds = taskIds.filter((id) => !existingTaskIds.has(id));
+    
+    if (invalidTaskIds.length > 0) {
+      throw new NotFoundException(
+        `Task IDs not found: ${invalidTaskIds.join(', ')}`,
+      );
+    }
+
+    // Validate that all tasks are included (no duplicates)
+    const uniqueTaskIds = new Set(taskIds);
+    if (uniqueTaskIds.size !== taskIds.length) {
+      throw new BadRequestException('Duplicate task IDs are not allowed');
+    }
+
+    if (uniqueTaskIds.size !== tasks.length) {
+      this.logger.warn(
+        `Reordering ${uniqueTaskIds.size} tasks out of ${tasks.length} total tasks. Missing tasks will retain their current order.`,
+      );
+    }
+    
+    // Update order for each task based on its position in the array
+    const updatedTasks = tasks.map((task) => {
+      const newIndex = taskIds.indexOf(task.id);
+      if (newIndex !== -1) {
+        return {
+          ...task,
+          order: newIndex,
+          updatedAt: new Date().toISOString(),
+        };
+      }
+      // Tasks not in the reorder list keep their current order
+      return task;
+    });
+
+    await this.storageService.writeTasks(updatedTasks);
+    this.logger.log(`Reordered ${taskIds.length} tasks`);
+    
+    // Return tasks sorted by order
+    return updatedTasks.sort((a, b) => {
+      if (a.order !== undefined && b.order !== undefined) {
+        return a.order - b.order;
+      }
+      return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    });
   }
 }
 

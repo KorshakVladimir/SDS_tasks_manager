@@ -78,3 +78,22 @@ export const useDeleteTask = () => {
   });
 };
 
+export const useReorderTasks = () => {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: (taskIds: string[]) => tasksApi.reorder(taskIds),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY });
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Error',
+        description: error.response?.data?.message || 'Failed to reorder tasks',
+        variant: 'destructive',
+      });
+    },
+  });
+};
+

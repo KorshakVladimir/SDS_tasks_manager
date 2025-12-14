@@ -1,11 +1,26 @@
 import React from 'react';
 import { Task, TaskStatus } from '../types/task.types';
 import { TaskCard } from './TaskCard';
-import { useDeleteTask, useUpdateTask, useCreateTask } from '../hooks/use-tasks';
+import { useDeleteTask, useUpdateTask, useCreateTask, useReorderTasks } from '../hooks/use-tasks';
 import { TaskForm } from './TaskForm';
 import { CreateTaskDto, UpdateTaskDto } from '../types/task.types';
 import { Loader2 } from 'lucide-react';
 import { FilterBar } from './FilterBar';
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
 
 interface TaskListProps {
   tasks: Task[];
@@ -38,21 +53,44 @@ export function TaskList({
   const createTask = useCreateTask();
   const updateTask = useUpdateTask();
   const deleteTask = useDeleteTask();
+  const reorderTasks = useReorderTasks();
+
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
 
   // Group tasks by project
   const groupedTasks = React.useMemo(() => {
     const groups: Record<string, Task[]> = {};
     
     tasks.forEach((task) => {
-      const project = task.project || 'General';
+      const project = task.project || '';
       if (!groups[project]) {
         groups[project] = [];
       }
       groups[project].push(task);
     });
 
+    // Sort tasks within each group by order
+    Object.keys(groups).forEach((project) => {
+      groups[project].sort((a, b) => {
+        const orderA = a.order !== undefined ? a.order : Number.MAX_SAFE_INTEGER;
+        const orderB = b.order !== undefined ? b.order : Number.MAX_SAFE_INTEGER;
+        if (orderA !== orderB) {
+          return orderA - orderB;
+        }
+        return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      });
+    });
+
     // Sort groups: "My Projects" first, then "Team", then alphabetically
+    // Empty string (no project) goes to the end
     const sortedGroups = Object.entries(groups).sort(([a], [b]) => {
+      if (a === '') return 1;
+      if (b === '') return -1;
       if (a === 'My Projects') return -1;
       if (b === 'My Projects') return 1;
       if (a === 'Team') return -1;
@@ -62,6 +100,44 @@ export function TaskList({
 
     return sortedGroups;
   }, [tasks]);
+
+  const handleDragEnd = (event: DragEndEvent, project: string) => {
+    const { active, over } = event;
+
+    if (!over || active.id === over.id) {
+      return;
+    }
+
+    const projectTasks = groupedTasks.find(([p]) => p === project)?.[1] || [];
+    const oldIndex = projectTasks.findIndex((task) => task.id === active.id);
+    const newIndex = projectTasks.findIndex((task) => task.id === over.id);
+
+    if (oldIndex !== -1 && newIndex !== -1) {
+      // Reorder tasks within the project group
+      const reorderedProjectTasks = arrayMove(projectTasks, oldIndex, newIndex);
+      
+      // Build the complete task order: all tasks maintaining their relative positions,
+      // but with the reordered project tasks inserted in their new order
+      const allTaskIds: string[] = [];
+      
+      groupedTasks.forEach(([p, projectTasksList]) => {
+        if (p === project) {
+          // Insert reordered tasks for this project
+          reorderedProjectTasks.forEach((task) => {
+            allTaskIds.push(task.id);
+          });
+        } else {
+          // Keep other projects' tasks in their current order
+          projectTasksList.forEach((task) => {
+            allTaskIds.push(task.id);
+          });
+        }
+      });
+      
+      // Update order for all tasks
+      reorderTasks.mutate(allTaskIds);
+    }
+  };
 
   const handleCreate = (data: CreateTaskDto | UpdateTaskDto) => {
     setCreateError(null);
@@ -145,22 +221,35 @@ export function TaskList({
       ) : (
         <div className="space-y-8">
           {groupedTasks.map(([project, projectTasks]) => (
-            <div key={project} className="space-y-2">
-              <h2 className="text-lg font-semibold text-foreground mb-4">
-                {project}
-              </h2>
-              <div className="space-y-1">
-                {projectTasks.map((task) => (
-                  <TaskCard
-                    key={task.id}
-                    task={task}
-                    onEdit={setEditingTask}
-                    onDelete={handleDelete}
-                    onToggleStatus={handleToggleStatus}
-                    isDeleting={deletingTaskId === task.id && deleteTask.isPending}
-                  />
-                ))}
-              </div>
+            <div key={project || 'no-project'} className="space-y-2">
+              {project && (
+                <h2 className="text-lg font-semibold text-foreground mb-4">
+                  {project}
+                </h2>
+              )}
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={(event) => handleDragEnd(event, project)}
+              >
+                <SortableContext
+                  items={projectTasks.map((task) => task.id)}
+                  strategy={verticalListSortingStrategy}
+                >
+                  <div className="space-y-1">
+                    {projectTasks.map((task) => (
+                      <TaskCard
+                        key={task.id}
+                        task={task}
+                        onEdit={setEditingTask}
+                        onDelete={handleDelete}
+                        onToggleStatus={handleToggleStatus}
+                        isDeleting={deletingTaskId === task.id && deleteTask.isPending}
+                      />
+                    ))}
+                  </div>
+                </SortableContext>
+              </DndContext>
             </div>
           ))}
         </div>

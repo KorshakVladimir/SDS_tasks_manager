@@ -226,13 +226,13 @@ export function TaskForm({
     setValue,
     watch,
     reset,
-    formState: { errors, isValid },
+    formState: { errors },
     setError,
     clearErrors,
   } = useForm<TaskFormData>({
     resolver: zodResolver(taskSchema),
-    mode: 'onChange', // Changed to onChange so validation runs as user types, enabling button state
-    reValidateMode: 'onChange',
+    mode: 'onSubmit', // Validate only when form is submitted
+    reValidateMode: 'onSubmit',
     defaultValues: {
       title: task?.title || '',
       description: task?.description || '',
@@ -413,7 +413,7 @@ export function TaskForm({
               : 'Fill in the details to create a new task.'}
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit(handleFormSubmit, handleFormError)}>
+        <form onSubmit={handleSubmit(handleFormSubmit, handleFormError)} noValidate>
           {generalError && (
             <div className="mb-4 p-3 rounded-md bg-destructive/10 border border-destructive/20">
               <p className="text-sm text-destructive font-medium" role="alert">
@@ -457,64 +457,66 @@ export function TaskForm({
               )}
             </div>
 
-            <div className="grid gap-2">
-              <Label htmlFor="priority">Priority</Label>
-              <Select
-                value={priority}
-                onValueChange={(value) =>
-                  setValue('priority', value as Priority, { shouldValidate: true })
-                }
-              >
-                <SelectTrigger
-                  className={errors.priority ? 'border-destructive' : ''}
-                  aria-invalid={errors.priority ? 'true' : 'false'}
+            <div className="grid grid-cols-[1fr_auto] gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="priority">Priority</Label>
+                <Select
+                  value={priority}
+                  onValueChange={(value) =>
+                    setValue('priority', value as Priority, { shouldValidate: false })
+                  }
                 >
-                  <SelectValue placeholder="Select priority" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={Priority.HIGH}>High</SelectItem>
-                  <SelectItem value={Priority.MEDIUM}>Medium</SelectItem>
-                  <SelectItem value={Priority.LOW}>Low</SelectItem>
-                </SelectContent>
-              </Select>
-              {errors.priority && (
-                <p className="text-sm text-destructive" role="alert">
-                  {errors.priority.message}
-                </p>
-              )}
-            </div>
+                  <SelectTrigger
+                    className={errors.priority ? 'border-destructive' : ''}
+                    aria-invalid={errors.priority ? 'true' : 'false'}
+                  >
+                    <SelectValue placeholder="Select priority" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={Priority.HIGH}>High</SelectItem>
+                    <SelectItem value={Priority.MEDIUM}>Medium</SelectItem>
+                    <SelectItem value={Priority.LOW}>Low</SelectItem>
+                  </SelectContent>
+                </Select>
+                {errors.priority && (
+                  <p className="text-sm text-destructive" role="alert">
+                    {errors.priority.message}
+                  </p>
+                )}
+              </div>
 
-            <div className="grid gap-2">
-              <Label htmlFor="dueDate">Due Date</Label>
-              <Input
-                id="dueDate"
-                type="date"
-                {...register('dueDate')}
-                min={
-                  task && task.dueDate
-                    ? // When editing: only restrict if original date was in the future
-                      (() => {
-                        const originalDate = new Date(task.dueDate);
-                        originalDate.setHours(0, 0, 0, 0);
-                        const today = new Date();
-                        today.setHours(0, 0, 0, 0);
-                        // If original date was in the past, allow any date (no min)
-                        // If original date was today or future, require today or future
-                        return originalDate.getTime() >= today.getTime()
-                          ? todayDateString
-                          : undefined;
-                      })()
-                    : // For new tasks: always require today or future
-                      todayDateString
-                }
-                className={errors.dueDate ? 'border-destructive' : ''}
-                aria-invalid={errors.dueDate ? 'true' : 'false'}
-              />
-              {errors.dueDate && (
-                <p className="text-sm text-destructive" role="alert">
-                  {errors.dueDate.message}
-                </p>
-              )}
+              <div className="grid gap-2 w-fit">
+                <Label htmlFor="dueDate">Due Date</Label>
+                <Input
+                  id="dueDate"
+                  type="date"
+                  {...register('dueDate')}
+                  min={
+                    task && task.dueDate
+                      ? // When editing: only restrict if original date was in the future
+                        (() => {
+                          const originalDate = new Date(task.dueDate);
+                          originalDate.setHours(0, 0, 0, 0);
+                          const today = new Date();
+                          today.setHours(0, 0, 0, 0);
+                          // If original date was in the past, allow any date (no min)
+                          // If original date was today or future, require today or future
+                          return originalDate.getTime() >= today.getTime()
+                            ? todayDateString
+                            : undefined;
+                        })()
+                      : // For new tasks: always require today or future
+                        todayDateString
+                  }
+                  className={errors.dueDate ? 'border-destructive' : ''}
+                  aria-invalid={errors.dueDate ? 'true' : 'false'}
+                />
+                {errors.dueDate && (
+                  <p className="text-sm text-destructive" role="alert">
+                    {errors.dueDate.message}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
           <DialogFooter>
@@ -526,7 +528,7 @@ export function TaskForm({
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={!isValid || isLoading}>
+            <Button type="submit" disabled={isLoading}>
               {isLoading ? 'Saving...' : task ? 'Update' : 'Create'}
             </Button>
           </DialogFooter>
