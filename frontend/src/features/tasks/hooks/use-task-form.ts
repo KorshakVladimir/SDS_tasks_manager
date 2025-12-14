@@ -130,27 +130,7 @@ export function useTaskForm({ task, error, onSubmit, open }: UseTaskFormProps) {
         });
       }
 
-      // Priority 2: Handle message array (alternative NestJS format)
-      if (Array.isArray(errorData.message)) {
-        errorData.message.forEach((msg: string) => {
-          const backendField = extractFieldFromMessage(msg);
-          const formField = backendField ? mapBackendFieldToFormField(backendField) : null;
-
-          if (formField) {
-            // Only set if not already set from errors object
-            if (!fieldErrors.some((e) => e === msg)) {
-              setError(formField, {
-                type: 'server',
-                message: msg,
-              });
-              fieldErrors.push(msg);
-            }
-          } else {
-            generalErrors.push(msg);
-          }
-        });
-      }
-      // Priority 3: Handle single string message
+      // Priority 2: Handle single string message
       else if (errorData.message && typeof errorData.message === 'string') {
         // Only process if we haven't already handled field errors from errors object
         if (fieldErrors.length === 0) {

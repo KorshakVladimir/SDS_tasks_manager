@@ -44,12 +44,6 @@ export default function TasksPage() {
         taskDate.setHours(0, 0, 0, 0);
         return taskDate.getTime() >= today.getTime();
       });
-    } else if (selectedView === INBOX_VIEW) {
-      // Show all tasks for inbox
-    } else if (selectedView === 'search') {
-      // For search, we'll show all tasks (search functionality can be added later)
-    } else if (selectedView === 'filters') {
-      // Show all tasks for filters
     }
 
     return filtered;

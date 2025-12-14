@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { tasksApi } from '../api/tasks.api';
-import { CreateTaskDto, UpdateTaskDto } from '../types/task.types';
+import { UpdateTaskDto } from '../types/task.types';
 import { useToast } from '@/components/ui/use-toast';
 
 const TASKS_QUERY_KEY = ['tasks'];
