@@ -1,6 +1,7 @@
 import { NestFactory } from '@nestjs/core';
-import { ValidationPipe } from '@nestjs/common';
+import { ValidationPipe, BadRequestException } from '@nestjs/common';
 import { AppModule } from './app.module';
+import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -11,12 +12,20 @@ async function bootstrap() {
     credentials: true,
   });
 
-  // Global validation pipe
+  // Global exception filter for structured error responses
+  app.useGlobalFilters(new HttpExceptionFilter());
+
+  // Global validation pipe with custom exception factory
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
       forbidNonWhitelisted: true,
       transform: true,
+      exceptionFactory: (errors) => {
+        // Throw BadRequestException with validation errors
+        // The HttpExceptionFilter will format them properly
+        return new BadRequestException(errors);
+      },
     }),
   );
 
