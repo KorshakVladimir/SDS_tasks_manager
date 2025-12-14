@@ -1,0 +1,15 @@
+{
+  "tasks": [
+    {
+      "id": "1",
+      "title": "Sample Task",
+      "description": "This is a sample task",
+      "priority": "Medium",
+      "status": "pending",
+      "dueDate": "2024-01-15",
+      "createdAt": "2024-01-01T10:00:00Z",
+      "updatedAt": "2024-01-01T10:00:00Z"
+    }
+  ]
+}
+
